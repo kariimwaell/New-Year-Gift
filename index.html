@@ -60,11 +60,18 @@ button{font-family:'Amiri',serif;cursor:pointer;background:none;border:0;color:i
 .env .seal{position:absolute;top:57%;left:50%;transform:translate(-50%,-50%);width:66px;height:66px;border-radius:50%;display:grid;place-items:center;font-size:34px;color:#6d4a12;background:radial-gradient(circle at 35% 30%,#f4dc9e,#d9b36c 55%,#a97e35);box-shadow:0 8px 20px rgba(0,0,0,.45),inset 0 0 0 3px rgba(109,74,18,.25)}
 .tap-env{margin-top:34px;color:var(--gold);font-size:19px;animation:blink 2s ease-in-out infinite}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
-.letter{position:relative;width:min(520px,92vw);max-height:80vh;overflow:auto;background:linear-gradient(165deg,#fbf2dd,#f3e3c2);color:#4a2418;border-radius:6px;padding:44px 34px 36px;text-align:right;box-shadow:0 40px 80px rgba(0,0,0,.6);transform:rotate(-.6deg)}
+.letter-wrap{position:relative;width:min(520px,92vw)}
+.letter{position:relative;width:100%;max-height:min(74vh,calc(100dvh - 150px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;background:linear-gradient(165deg,#fbf2dd,#f3e3c2);color:#4a2418;border-radius:6px;padding:44px 34px 64px;text-align:right;box-shadow:0 40px 80px rgba(0,0,0,.6);transform:rotate(-.6deg)}
+.letter::-webkit-scrollbar{display:none}
+.more-below{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:17px;color:#f5e8cd;background:rgba(122,18,40,.92);border:1px solid rgba(217,179,108,.65);border-radius:999px;padding:5px 18px 8px;box-shadow:0 10px 24px rgba(0,0,0,.4);opacity:0;visibility:hidden;transition:opacity .4s ease,visibility .4s}
+.more-below.show{opacity:1;visibility:visible}
+.more-below svg{width:15px;height:15px;animation:bounceDown 1.2s ease-in-out infinite}
+@keyframes bounceDown{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}
 .letter::before{content:"";position:absolute;top:0;left:0;width:74px;height:74px;background:linear-gradient(135deg,#8c1830 0 49%,transparent 50%)}
 .letter::after{content:"";position:absolute;top:0;left:0;width:74px;height:74px;background:linear-gradient(135deg,transparent 0 62%,rgba(217,179,108,.9) 63% 66%,transparent 67%)}
 .letter h2{font-size:34px;color:#7a1228;margin-bottom:14px}
-.letter p{font-size:21px;line-height:2.05}
+.letter p{font-size:21px;line-height:2.05;white-space:pre-line}
+.letter.long p{font-size:19px;line-height:1.95}
 .letter .sign{margin-top:22px;text-align:left;font-size:22px;color:#7a1228}
 .mem-title{font-size:clamp(36px,10vw,52px);color:var(--cream)}
 .mem-hint{margin-top:8px;color:var(--gold);font-size:18px}
@@ -128,10 +135,15 @@ button{font-family:'Amiri',serif;cursor:pointer;background:none;border:0;color:i
 </section>
 
 <section class="screen" id="s4">
-  <div class="letter">
-    <h2>هلي،</h2>
-    <p>السنة دي جريت بسرعة، بس أحلى ما فيها إنك كنتِ فيها. شكرًا على كل خروجة وكل ضحكة، وعلى كل مرة قولتيلي «هتعدي».. وعدت. السنة الجاية عندي ليها خطط كتير، وانتِ في كل واحدة منهم.</p>
-    <div class="sign">كريم</div>
+  <div class="letter-wrap">
+    <div class="letter" id="letter">
+      <h2>هلي،</h2>
+      <p id="letterBody">السنة دي جريت بسرعة وحصل فيها حاجات كتيره جدا وحشه، بس أحلى حاجه فيها إنك كنتِ فيها. اه كنا بنبعد ونقرب كتير اوي بس في كل مره كنت بحبك اكتر من الي قبليها.
+ شكرًا على كل خروجة وكل ضحكة، وعلى كل مرة قولتيلي «هتعدي».. وعدت. السنة الجاية عندي ليها خطط كتير جدا، وانتِ في كل واحدة منهم. لو هيبقا ليا امنية واحده السنه دي هتبقا اني اشوفك اسعد بني ادمه في الدنيا ومحققه كل الي نفسك فيه ومفيش حاجه تزعلك ابداً.
+بحبك ياهلولتي.</p>
+      <div class="sign">كريم</div>
+    </div>
+    <button class="more-below" id="moreBelow" type="button" aria-label="انزل عشان تكمل قراية الجواب">لسه في كلام تحت<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
   </div>
   <button class="next" data-go="s5">كمّل</button>
 </section>
@@ -232,7 +244,23 @@ document.getElementById('enterBtn').addEventListener('click',function(){
   setTimeout(function(){if(document.getElementById('s2').classList.contains('on'))go('s3')},4200);
 });
 document.getElementById('s2').addEventListener('click',function(){go('s3')});
-document.getElementById('envBtn').addEventListener('click',function(){go('s4')});
+var letter=document.getElementById('letter'),moreBelow=document.getElementById('moreBelow');
+if(document.getElementById('letterBody').textContent.length>350)letter.classList.add('long');
+function updateMoreBelow(){
+  var remaining=letter.scrollHeight-letter.scrollTop-letter.clientHeight;
+  moreBelow.classList.toggle('show',remaining>24);
+}
+letter.addEventListener('scroll',updateMoreBelow,{passive:true});
+window.addEventListener('resize',updateMoreBelow);
+moreBelow.addEventListener('click',function(){
+  letter.scrollBy({top:letter.clientHeight*0.7,behavior:'smooth'});
+});
+document.getElementById('envBtn').addEventListener('click',function(){
+  go('s4');
+  letter.scrollTop=0;
+  requestAnimationFrame(updateMoreBelow);
+  setTimeout(updateMoreBelow,350);
+});
 document.getElementById('yesBtn').addEventListener('click',function(){go('s7');fireworks()});
 var noBtn=document.getElementById('noBtn'),zone=document.getElementById('zone'),tries=0;
 var noTexts=['الزرار ده في إجازة رأس السنة','خلاص.. الزرار استقال','خلاص.. الزرار استقال'];
