@@ -170,8 +170,9 @@ button{font-family:'Amiri',serif;cursor:pointer;background:none;border:0;color:i
 .music-btn.show{display:grid}
 .music-btn.playing{animation:musicPulse 1.8s ease-in-out infinite}
 @keyframes musicPulse{0%,100%{box-shadow:0 12px 28px rgba(0,0,0,.45),0 0 0 0 rgba(217,179,108,.45)}50%{box-shadow:0 12px 28px rgba(0,0,0,.45),0 0 0 9px rgba(217,179,108,0)}}
-.music-btn.muted{opacity:.55}
-.music-btn.muted::after{content:"";position:absolute;width:30px;height:1.5px;background:var(--gold);transform:rotate(-38deg)}
+.music-btn.muted:not(.pre-unlock){animation:musicPulse 1.1s ease-in-out infinite}
+.music-btn.pre-unlock{opacity:.55}
+.music-btn.pre-unlock::after{content:"";position:absolute;width:30px;height:1.5px;background:var(--gold);transform:rotate(-38deg)}
 .back-btn{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:18px;z-index:10;width:46px;height:46px;border-radius:50%;display:none;place-items:center;color:var(--gold);background:rgba(34,6,15,.72);border:1px solid rgba(217,179,108,.6);box-shadow:0 12px 28px rgba(0,0,0,.45);backdrop-filter:blur(6px);transition:background .3s}
 .back-btn.show{display:grid;animation:backIn .35s ease both}
 @keyframes backIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
@@ -306,7 +307,7 @@ button{font-family:'Amiri',serif;cursor:pointer;background:none;border:0;color:i
   <button class="next" id="restartBtn" type="button">من الأول تاني</button>
 </section>
 
-<div id="ytWrap" aria-hidden="true"><div id="ytPlayer"></div></div>
+<div id="ytWrap" aria-hidden="true"><iframe id="ytPlayer" width="2" height="2" src="https://www.youtube.com/embed/KhqNTjbQ71A?enablejsapi=1&amp;autoplay=1&amp;mute=1&amp;start=17&amp;controls=0&amp;disablekb=1&amp;fs=0&amp;iv_load_policy=3&amp;modestbranding=1&amp;playsinline=1&amp;rel=0" allow="autoplay; encrypted-media" title="Last Christmas"></iframe></div>
 <button class="music-btn" id="musicBtn" type="button" aria-label="إيقاف الأغنية" title="Last Christmas">♪</button>
 <button class="back-btn" id="backBtn" type="button" aria-label="ارجع للصفحة اللي قبلها" title="الصفحة اللي قبلها"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15"/><path d="M13 5l7 7-7 7"/></svg></button>
 <script>
@@ -776,57 +777,136 @@ document.getElementById('restartBtn').addEventListener('click',function(){
   go('s1');
 });
 
-var ytPlayer=null,ytReady=false,musicWanted=false,musicPlaying=false,musicStarted=false,musicUserPaused=false;
+var ytPlayer=null,ytReady=false,musicWanted=true,musicPlaying=false,musicStarted=false,musicUserPaused=false;
+var musicAutoRetries=0,musicUnmuteTimer=null,musicAwaitingTap=false,musicWasLocked=!isUnlocked();
 var musicBtn=document.getElementById('musicBtn');
-function setMusicUI(){
-  musicBtn.classList.toggle('playing',musicPlaying);
-  musicBtn.classList.toggle('muted',!musicPlaying);
-  musicBtn.setAttribute('aria-label',musicPlaying?'إيقاف الأغنية':'تشغيل الأغنية');
+function musicIsMuted(){
+  try{return !ytReady||!ytPlayer||ytPlayer.isMuted();}catch(e){return true;}
 }
-function playFromStart(){
-  if(!ytReady||!ytPlayer)return;
+function setMusicUI(){
+  var audible=musicPlaying&&!musicIsMuted();
+  musicBtn.classList.toggle('playing',audible);
+  musicBtn.classList.toggle('muted',!audible);
+  musicBtn.classList.toggle('pre-unlock',!isUnlocked()&&!audible);
+  musicBtn.setAttribute('aria-label',audible?'إيقاف الأغنية':'تشغيل الأغنية');
+}
+function playWithSound(){
+  if(!ytReady||!ytPlayer||musicUserPaused)return;
   try{
+    ytPlayer.unMute();
     ytPlayer.setVolume(65);
     if(!musicStarted){ytPlayer.seekTo(17,true);musicStarted=true;}
     ytPlayer.playVideo();
   }catch(e){}
 }
+function playMutedOnly(){
+  if(!ytReady||!ytPlayer||musicUserPaused)return;
+  try{
+    ytPlayer.mute();
+    if(!musicStarted){ytPlayer.seekTo(17,true);musicStarted=true;}
+    ytPlayer.playVideo();
+  }catch(e){}
+  setTimeout(setMusicUI,300);
+}
+function playMutedThenUnmute(){
+  playMutedOnly();
+  if(isUnlocked())scheduleUnmute(600);
+}
+function scheduleUnmute(delay){
+  if(musicUnmuteTimer)clearTimeout(musicUnmuteTimer);
+  musicUnmuteTimer=setTimeout(function(){
+    musicUnmuteTimer=null;
+    if(musicUserPaused||musicAwaitingTap||!isUnlocked()||!ytReady||!ytPlayer)return;
+    try{
+      if(ytPlayer.isMuted()){
+        ytPlayer.unMute();
+        ytPlayer.setVolume(65);
+        if(!musicPlaying)ytPlayer.playVideo();
+      }
+    }catch(e){}
+    setTimeout(setMusicUI,350);
+  },delay);
+}
 function startMusic(){
   musicWanted=true;
   musicBtn.classList.add('show');
-  playFromStart();
+  /* لحد ليلة 31 ديسمبر الساعة 12 الأغنية تفتح ميوت، وبعدها الصوت يفتح على طول.
+     المتصفحات بتمنع الصوت التلقائي، فبعد الفتح بنبدأ صامت ونفتح الصوت فورًا،
+     ولو اتمنع أول لمسة في أي حتة بتشغّله بصوت. */
+  if(isUnlocked())playMutedThenUnmute();else playMutedOnly();
+  setMusicUI();
 }
 musicBtn.addEventListener('click',function(){
   if(!ytReady||!ytPlayer)return;
   try{
-    if(musicPlaying){musicUserPaused=true;ytPlayer.pauseVideo();}
-    else{musicWanted=true;musicUserPaused=false;playFromStart();}
+    if(musicPlaying&&!musicIsMuted()){musicUserPaused=true;ytPlayer.pauseVideo();}
+    else{musicWanted=true;musicUserPaused=false;musicAutoRetries=0;musicAwaitingTap=false;playWithSound();}
   }catch(e){}
+  setTimeout(setMusicUI,300);
 });
 function firstInteractionMusic(e){
   if(e.target&&e.target.closest&&e.target.closest('#musicBtn'))return;
-  if(musicWanted&&!musicPlaying&&!musicUserPaused)playFromStart();
+  if(isUnlocked()&&musicWanted&&!musicUserPaused&&(!musicPlaying||musicIsMuted())){
+    musicAutoRetries=0;musicAwaitingTap=false;
+    playWithSound();
+    setTimeout(setMusicUI,300);
+  }
 }
-document.addEventListener('pointerdown',firstInteractionMusic);
-document.addEventListener('keydown',firstInteractionMusic);
+['pointerdown','touchstart','touchend','click','keydown'].forEach(function(ev){
+  document.addEventListener(ev,firstInteractionMusic,{passive:true});
+});
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden&&musicWanted&&!musicUserPaused&&!musicPlaying){
+    if(isUnlocked())playMutedThenUnmute();else playMutedOnly();
+  }
+});
 window.onYouTubeIframeAPIReady=function(){
   ytPlayer=new YT.Player('ytPlayer',{
-    width:'2',height:'2',videoId:'KhqNTjbQ71A',
-    playerVars:{start:17,autoplay:0,controls:0,disablekb:1,fs:0,iv_load_policy:3,modestbranding:1,playsinline:1,rel:0},
     events:{
-      onReady:function(){ytReady=true;if(musicWanted)playFromStart();},
+      onReady:function(){
+        ytReady=true;
+        try{var f=ytPlayer.getIframe();if(f)f.setAttribute('allow','autoplay; encrypted-media');}catch(e){}
+        if(musicWanted&&!musicUserPaused)startMusic();
+      },
       onStateChange:function(e){
-        if(e.data===YT.PlayerState.PLAYING){musicPlaying=true;setMusicUI();}
-        else if(e.data===YT.PlayerState.PAUSED){musicPlaying=false;setMusicUI();}
+        if(e.data===YT.PlayerState.PLAYING){
+          musicPlaying=true;
+          if(musicIsMuted()&&!musicUserPaused&&isUnlocked()&&!musicAwaitingTap)scheduleUnmute(250);
+          setMusicUI();
+        }
+        else if(e.data===YT.PlayerState.PAUSED){
+          musicPlaying=false;setMusicUI();
+          /* لو الإيقاف حصل بسبب فتح الصوت تلقائيًا، حاول تاني بصوت،
+             ولو المتصفح منعها كمّل ميوت لحد أول لمسة بدل ما الأغنية تقف */
+          if(isUnlocked()&&musicWanted&&!musicUserPaused&&!musicAwaitingTap){
+            if(musicAutoRetries<2){
+              musicAutoRetries++;
+              setTimeout(function(){if(!musicPlaying&&!musicUserPaused)playWithSound();},500);
+            }else{
+              musicAwaitingTap=true;
+              setTimeout(function(){if(!musicPlaying&&!musicUserPaused)playMutedOnly();},500);
+            }
+          }
+        }
         else if(e.data===YT.PlayerState.ENDED){
-          musicStarted=false;
-          if(musicWanted)playFromStart();
+          musicPlaying=false;musicStarted=false;musicAutoRetries=0;
+          if(musicWanted&&!musicUserPaused){if(isUnlocked()&&!musicAwaitingTap)playWithSound();else playMutedOnly();}
         }
       },
       onError:function(){musicBtn.classList.remove('show');}
     }
   });
 };
+setInterval(function(){
+  var locked=!isUnlocked();
+  if(musicWasLocked&&!locked){
+    /* عدّت ليلة 31 الساعة 12: افتح الصوت على طول */
+    musicAutoRetries=0;musicAwaitingTap=false;
+    if(musicWanted&&!musicUserPaused)playWithSound();
+  }
+  musicWasLocked=locked;
+  setMusicUI();
+},1000);
 (function loadYouTubeAPI(){
   var tag=document.createElement('script');
   tag.src='https://www.youtube.com/iframe_api';
