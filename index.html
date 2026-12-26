@@ -129,6 +129,19 @@ button{font-family:'Amiri',serif;cursor:pointer;background:none;border:0;color:i
 .reason-env.open .reason-seal{opacity:0;transform:translate(-50%,-50%) scale(.5);animation:none}
 .reason-hint{margin-top:30px;color:var(--gold);font-size:19px;animation:blink 2s ease-in-out infinite;transition:opacity .4s ease}
 .reason-hint.hide{opacity:0;animation:none}
+.star-title{font-size:clamp(38px,11vw,58px);color:var(--cream);line-height:1.25}
+.constellation{width:min(400px,86vw,54vh);height:auto;margin-top:6px;overflow:visible}
+.const-line{stroke-dasharray:100;stroke-dashoffset:100}
+.screen.on .const-line{animation:constDraw 2.6s ease .2s forwards}
+@keyframes constDraw{to{stroke-dashoffset:0}}
+.const-star{transform-box:fill-box;transform-origin:center;filter:drop-shadow(0 0 5px rgba(245,232,205,.9));animation:constTwinkle 2.6s ease-in-out infinite}
+@keyframes constTwinkle{0%,100%{opacity:.45;transform:scale(.75)}50%{opacity:1;transform:scale(1.25)}}
+.her-star{transform-box:fill-box;transform-origin:center;filter:drop-shadow(0 0 14px rgba(217,179,108,.95));animation:herPulse 2.2s ease-in-out infinite}
+@keyframes herPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+.her-label{font-family:'Amiri',serif;font-size:32px;fill:var(--cream)}
+.star-sub{margin-top:2px;font-size:23px;color:#e6d3ab;line-height:1.8}
+.heart-rain{position:fixed;top:-44px;z-index:1;pointer-events:none;line-height:1;text-shadow:0 4px 14px rgba(0,0,0,.3);animation:heartRainFall linear forwards}
+@keyframes heartRainFall{0%{transform:translate(0,-6vh) rotate(0);opacity:0}8%{opacity:var(--o,.8)}50%{transform:translate(calc(var(--sway)*-.5),52vh) rotate(calc(var(--tilt)*-.6));opacity:var(--o,.8)}88%{opacity:var(--o,.8)}100%{transform:translate(var(--sway),112vh) rotate(var(--tilt));opacity:0}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important;transition:none!important}}
 </style>
 </head>
@@ -216,6 +229,13 @@ button{font-family:'Amiri',serif;cursor:pointer;background:none;border:0;color:i
     <span class="reason-body"></span><span class="reason-side-l"></span><span class="reason-side-r"></span><span class="reason-flap"></span><span class="reason-seal" aria-hidden="true">♥</span>
   </button>
   <div class="reason-hint" id="reasonHint">دوسي على الظرف</div>
+  <button class="next" data-go="sStar">كمّل</button>
+</section>
+
+<section class="screen" id="sStar">
+  <div class="star-title">لو كنتِ نجمة</div>
+  <svg class="constellation" id="constellation" viewBox="0 0 400 380" role="img" aria-label="كوكبة نجوم على شكل قلب ونجمة هلي في النص"></svg>
+  <div class="star-sub">كنتِ هتبقي أنور نجمة في السما كلها</div>
   <button class="next" data-go="s6">كمّل</button>
 </section>
 
@@ -428,7 +448,60 @@ document.getElementById('reasonEnv').addEventListener('click',function(){
     setTimeout(function(){h.remove()},3200);
   })(i);
 });
-document.getElementById('yesBtn').addEventListener('click',function(){go('s7');fireworks();heartsAndConfetti()});
+(function buildConstellation(){
+  var svg=document.getElementById('constellation');
+  if(!svg)return;
+  var NS='http://www.w3.org/2000/svg';
+  function el(name,attrs){var e=document.createElementNS(NS,name);for(var k in attrs)e.setAttribute(k,attrs[k]);return e;}
+  for(var i=0;i<26;i++){
+    svg.appendChild(el('circle',{cx:(Math.random()*400).toFixed(1),cy:(Math.random()*380).toFixed(1),r:(Math.random()*1.3+0.6).toFixed(2),fill:'#f5e8cd',opacity:(Math.random()*0.4+0.15).toFixed(2)}));
+  }
+  var pts=[],N=30;
+  for(var i=0;i<N;i++){
+    var t=(i/N)*Math.PI*2;
+    var hx=16*Math.pow(Math.sin(t),3);
+    var hy=13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t);
+    pts.push([200+hx*10.4,168-hy*10.4]);
+  }
+  var d=pts.map(function(p,i){return (i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)}).join(' ')+' Z';
+  svg.appendChild(el('path',{d:d,fill:'rgba(201,79,109,0.07)',stroke:'rgba(217,179,108,0.45)','stroke-width':'1.4','stroke-linejoin':'round',pathLength:'100','class':'const-line'}));
+  var colors=['#ffffff','#f5e8cd','#d9b36c','#e88aa0'];
+  pts.forEach(function(p,i){
+    var c=el('circle',{cx:p[0].toFixed(1),cy:p[1].toFixed(1),r:(2.1+(i%4)*0.55).toFixed(2),fill:colors[i%4],'class':'const-star'});
+    c.style.animationDelay=(-Math.random()*2.6)+'s';
+    svg.appendChild(c);
+  });
+  var her=el('g',{'class':'her-star'});
+  her.appendChild(el('path',{d:'M200 126 C204 146 210 152 230 156 C210 160 204 166 200 186 C196 166 190 160 170 156 C190 152 196 146 200 126 Z',fill:'#f4dc9e'}));
+  her.appendChild(el('circle',{cx:200,cy:156,r:5,fill:'#fff8e6'}));
+  svg.appendChild(her);
+  var label=el('text',{x:200,y:224,'text-anchor':'middle','class':'her-label'});
+  label.textContent='هلي';
+  svg.appendChild(label);
+})();
+var heartRainTimer=null;
+function spawnRainHeart(initial){
+  var colors=['#d9b36c','#f5e8cd','#e88aa0','#c94f6d','#ffffff'];
+  var h=document.createElement('span');h.className='heart-rain';h.textContent='♥';
+  h.style.left=(Math.random()*98)+'vw';
+  h.style.fontSize=(14+Math.random()*18)+'px';
+  h.style.color=colors[Math.floor(Math.random()*colors.length)];
+  h.style.setProperty('--o',(0.5+Math.random()*0.45).toFixed(2));
+  h.style.setProperty('--sway',((Math.random()*130)-65)+'px');
+  h.style.setProperty('--tilt',((Math.random()*56)-28)+'deg');
+  var dur=5+Math.random()*3.5;
+  var delay=initial?-(Math.random()*dur):0;
+  h.style.animationDuration=dur+'s';
+  h.style.animationDelay=delay+'s';
+  document.body.appendChild(h);
+  setTimeout(function(){h.remove()},(dur+delay)*1000+250);
+}
+function startHeartRain(){
+  if(heartRainTimer||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  for(var i=0;i<16;i++)spawnRainHeart(true);
+  heartRainTimer=setInterval(function(){spawnRainHeart(false)},320);
+}
+document.getElementById('yesBtn').addEventListener('click',function(){go('s7');fireworks();heartsAndConfetti();startHeartRain()});
 var noBtn=document.getElementById('noBtn'),zone=document.getElementById('zone'),tries=0;
 var noTexts=['الزرار ده في إجازة رأس السنة','خلاص.. الزرار استقال','خلاص.. الزرار استقال'];
 var lastEvade=0;
