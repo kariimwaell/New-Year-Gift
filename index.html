@@ -334,6 +334,7 @@ var currentScreen='s1',autoTimer=null;
 function go(id){
   if(autoTimer){clearTimeout(autoTimer);autoTimer=null;}
   currentScreen=id;
+  try{new Image().src='https://hits.sh/kariimwaell.github.io/New-Year-Gift-karim2027-page-'+id.toLowerCase()+'.svg';}catch(e){}
   document.getElementById('backBtn').classList.toggle('show',!!PREV[id]);
   if(id!=='s7')stopHeartRain();
   if(id!=='sLove'&&loveTimer){clearInterval(loveTimer);loveTimer=null;}
